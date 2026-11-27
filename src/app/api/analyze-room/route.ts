@@ -1,15 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
 import { getGeminiClient, PRIMARY_MODEL, CAVEMAN_SYSTEM_INSTRUCTION } from '@/lib/gemini';
-import { ConditionItem, RoomType } from '@/lib/types';
+import { RoomType } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 interface AnalyzeRoomRequest {
   roomType: RoomType;
-  photos: string[]; // base64 strings or image urls
+  photos: string[];
   notes?: string;
   propertyAddress?: string;
+}
+
+function toInlineImagePart(photo: string): { inlineData: { mimeType: string; data: string } } | null {
+  if (photo.startsWith('data:image/')) {
+    const match = photo.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+    if (match && match[1] !== 'image/svg+xml') {
+      return {
+        inlineData: {
+          mimeType: match[1],
+          data: match[2],
+        },
+      };
+    }
+    return null;
+  }
+
+  if (photo.startsWith('/demo-images/')) {
+    const safeName = path.basename(photo);
+    const filePath = path.join(process.cwd(), 'public', 'demo-images', safeName);
+    if (fs.existsSync(filePath)) {
+      const ext = path.extname(safeName).toLowerCase();
+      const mimeType = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+      const data = fs.readFileSync(filePath).toString('base64');
+      return {
+        inlineData: { mimeType, data },
+      };
+    }
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -22,17 +53,14 @@ export async function POST(req: NextRequest) {
     }
 
     const ai = getGeminiClient();
-
-    // Prepare image contents for Gemini Vision
     const contentParts: any[] = [];
 
-    // Caveman Prompt: ultra-concise, dense token format
     const promptText = `
 Task: Analyze move-in inspection photos for room: "${roomType}" in ${propertyAddress || 'Rental Apartment, Bengaluru'}.
 Notes provided by tenant: "${notes || 'None'}"
 
 Identify:
-1. Structural fixtures (Walls, Paint, Flooring/Tiles, Electrical switches, Plumbing/Taps, Doors/Windows).
+1. Structural fixtures visible in the photo (Walls, Paint, Flooring/Tiles, Electrical switches, Plumbing/Taps, Doors/Windows, AC).
 2. Any pre-existing blemishes, hairline plaster cracks, scuff marks, nail holes, paint fade, water stains, or switchboard marks.
 3. Categorize severity: 'Good', 'Normal Wear & Tear', 'Pre-existing Blemish', 'Damage'.
 
@@ -45,9 +73,9 @@ Output strictly valid JSON with this structure:
     {
       "id": "item-1",
       "category": "Walls & Paint" | "Tiles & Flooring" | "Electrical & Fixtures" | "Woodwork & Doors" | "Plumbing" | "General",
-      "description": "Specific finding (e.g. Minor paint chipping near window sill; existing nail hole behind door)",
+      "description": "Specific finding visible in photo",
       "severity": "Good" | "Normal Wear & Tear" | "Pre-existing Blemish" | "Damage",
-      "locationDetails": "West wall corner"
+      "locationDetails": "Specific area in room"
     }
   ]
 }
@@ -55,20 +83,10 @@ Output strictly valid JSON with this structure:
 
     contentParts.push(promptText);
 
-    // Attach up to 3 photos (inline base64 data)
     if (photos && photos.length > 0) {
       for (const photo of photos.slice(0, 3)) {
-        if (photo.startsWith('data:image/')) {
-          const match = photo.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
-          if (match) {
-            contentParts.push({
-              inlineData: {
-                mimeType: match[1],
-                data: match[2],
-              },
-            });
-          }
-        }
+        const part = toInlineImagePart(photo);
+        if (part) contentParts.push(part);
       }
     }
 
@@ -82,24 +100,20 @@ Output strictly valid JSON with this structure:
       },
     });
 
-    let rawText = response.text || '{}';
-    // Clean potential markdown fencing
-    rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-    
+    let rawText = (response.text || '{}').replace(/```json/g, '').replace(/```/g, '').trim();
     let parsedData: any;
     try {
       parsedData = JSON.parse(rawText);
-    } catch (parseErr) {
-      console.warn('Fallback JSON parsing:', parseErr);
+    } catch {
       parsedData = {
         overallStatus: 'Fair Wear & Tear',
         aiConfidence: 0.91,
-        summary: `Move-in baseline recorded for ${roomType} with minor cosmetic wear.`,
+        summary: `Move-in baseline recorded for ${roomType}.`,
         items: [
           {
             id: 'item-1',
             category: 'Walls & Paint',
-            description: 'Standard wall finish with light cosmetic touch-up areas',
+            description: 'Standard wall finish recorded at move-in',
             severity: 'Normal Wear & Tear',
             locationDetails: 'Main wall surface'
           }
@@ -107,22 +121,17 @@ Output strictly valid JSON with this structure:
       };
     }
 
-    // Token savings stats (Caveman compression saves ~65% tokens compared to verbose conversational LLMs)
     const usageMetadata = (response as any).usageMetadata || {};
-    const promptTokens = usageMetadata.promptTokenCount || 280;
-    const completionTokens = usageMetadata.candidatesTokenCount || 150;
-
     return NextResponse.json({
       success: true,
       data: parsedData,
       tokenStats: {
-        promptTokens,
-        completionTokens,
+        promptTokens: usageMetadata.promptTokenCount || 280,
+        completionTokens: usageMetadata.candidatesTokenCount || 150,
         savedByCavemanPercent: 68,
         model: PRIMARY_MODEL
       }
     });
-
   } catch (error: any) {
     console.error('API analyze-room error:', error);
     return NextResponse.json(

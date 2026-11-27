@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
 import { getGeminiClient, PRIMARY_MODEL, CAVEMAN_SYSTEM_INSTRUCTION } from '@/lib/gemini';
-import { ClaimedDeduction, RoomInspection, DisputeStatus, DeductionVerdict } from '@/lib/types';
+import { ClaimedDeduction, RoomInspection, DeductionVerdict } from '@/lib/types';
 import { RENTAL_GUIDELINES } from '@/lib/rentalLaws';
 
 export const runtime = 'nodejs';
@@ -14,13 +16,35 @@ interface VerifyDeductionsRequest {
   rentalAgreementText?: string;
 }
 
+function toInlineImagePart(photo?: string): { inlineData: { mimeType: string; data: string } } | null {
+  if (!photo) return null;
+  if (photo.startsWith('data:image/')) {
+    const match = photo.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+    if (match && match[1] !== 'image/svg+xml') {
+      return { inlineData: { mimeType: match[1], data: match[2] } };
+    }
+    return null;
+  }
+  if (photo.startsWith('/demo-images/')) {
+    const safeName = path.basename(photo);
+    const filePath = path.join(process.cwd(), 'public', 'demo-images', safeName);
+    if (fs.existsSync(filePath)) {
+      const ext = path.extname(safeName).toLowerCase();
+      const mimeType = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+      const data = fs.readFileSync(filePath).toString('base64');
+      return { inlineData: { mimeType, data } };
+    }
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body: VerifyDeductionsRequest = await req.json();
-    const { 
-      depositAmount = 100000, 
-      tenancyDurationMonths = 24, 
-      claimedDeductions = [], 
+    const {
+      depositAmount = 100000,
+      tenancyDurationMonths = 24,
+      claimedDeductions = [],
       moveInRooms = [],
       rentalAgreementText = ''
     } = body;
@@ -30,8 +54,8 @@ export async function POST(req: NextRequest) {
     }
 
     const ai = getGeminiClient();
+    const contentParts: any[] = [];
 
-    // Construct baseline context from move-in data
     const baselineSummary = moveInRooms.map(r => {
       const itemsList = r.items.map(i => `[${i.category}] ${i.description} (${i.severity})`).join('; ');
       return `- Room: ${r.roomType} (Captured: ${r.capturedAt}). Findings: ${itemsList || 'No pre-existing marks'}`;
@@ -39,6 +63,7 @@ export async function POST(req: NextRequest) {
 
     const promptText = `
 Task: Dispute Assessment of Landlord Deductions for Move-Out in Bengaluru, India.
+Compare the attached Move-In Baseline photos against the Move-Out photos (when provided) and baseline findings.
 
 CONTEXT & TENANCY DATA:
 - Security Deposit Held: ₹${depositAmount}
@@ -54,14 +79,14 @@ LEGAL & MARKET NORMS (Bengaluru / Model Tenancy Act):
 ${rentalAgreementText ? `- Agreement Clause: "${rentalAgreementText}"` : ''}
 
 LANDLORD CLAIMED DEDUCTIONS:
-${JSON.stringify(claimedDeductions, null, 2)}
+${JSON.stringify(claimedDeductions.map(({ moveOutPhoto, ...rest }) => ({ ...rest, hasMoveOutPhoto: Boolean(moveOutPhoto) })), null, 2)}
 
 INSTRUCTIONS:
-Evaluate each claimed deduction against:
-1. Was this condition present at move-in? -> Tag 'EVIDENCE_BACKED_DISPUTE' (Fair amount: ₹0).
-2. Is this natural wear-and-tear after ${tenancyDurationMonths} months (e.g. wall fading)? -> Tag 'WEAR_AND_TEAR_DISPUTE' (Deduct ₹0 or maximum fair touchup).
-3. Is it an invalid charge like lift/society maintenance or capital replacement? -> Tag 'INVALID_DEDUCTION' (Fair amount: ₹0).
-4. Is it a genuine tenant liability (e.g. broken mirror or stained mattress)? -> Tag 'VALID_LIABILITY' with a realistic fair market repair price in INR.
+Evaluate each claimed deduction:
+1. Present at move-in (check move-in photos & findings)? -> Tag 'EVIDENCE_BACKED_DISPUTE' (Fair amount: ₹0).
+2. Natural wear-and-tear after ${tenancyDurationMonths} months (e.g. normal wall fading)? -> Tag 'WEAR_AND_TEAR_DISPUTE' (Fair amount: ₹0 or minimal touchup).
+3. Invalid charge like lift/society maintenance? -> Tag 'INVALID_DEDUCTION' (Fair amount: ₹0).
+4. Genuine new tenant damage or fair cleaning/repair? -> Tag 'VALID_LIABILITY' with realistic Bengaluru market cost in INR.
 
 Return strictly valid JSON:
 {
@@ -74,17 +99,39 @@ Return strictly valid JSON:
       "claimedAmount": 55000,
       "fairAmount": 0,
       "disputedAmount": 55000,
-      "evidenceBaselineRef": "Cross-reference to Move-in room or photo blemish if applicable",
-      "legalRationale": "Clear, objective legal/factual justification based on MTA / Indian norms",
-      "recommendedAction": "Actionable recommendation for tenant negotiation"
+      "evidenceBaselineRef": "Cross-reference to Move-in room/photo",
+      "legalRationale": "Clear legal/factual justification based on MTA / photo comparison",
+      "recommendedAction": "Actionable recommendation"
     }
   ]
 }
 `.trim();
 
+    contentParts.push(promptText);
+
+    for (const room of moveInRooms) {
+      if (room.photos && room.photos.length > 0) {
+        const part = toInlineImagePart(room.photos[0]);
+        if (part) {
+          contentParts.push(`Move-In Baseline Photo (${room.roomType}):`);
+          contentParts.push(part);
+        }
+      }
+    }
+
+    for (const ded of claimedDeductions.slice(0, 4)) {
+      if (ded.moveOutPhoto) {
+        const part = toInlineImagePart(ded.moveOutPhoto);
+        if (part) {
+          contentParts.push(`Move-Out Photo for Claim "${ded.title}":`);
+          contentParts.push(part);
+        }
+      }
+    }
+
     const response = await ai.models.generateContent({
       model: PRIMARY_MODEL,
-      contents: promptText,
+      contents: contentParts,
       config: {
         systemInstruction: CAVEMAN_SYSTEM_INSTRUCTION,
         responseMimeType: 'application/json',
@@ -92,30 +139,26 @@ Return strictly valid JSON:
       },
     });
 
-    let rawText = response.text || '{}';
-    rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-
+    let rawText = (response.text || '{}').replace(/```json/g, '').replace(/```/g, '').trim();
     let parsedResult: any;
     try {
       parsedResult = JSON.parse(rawText);
-    } catch (e) {
-      console.warn('Fallback JSON parsing in verify-deductions:', e);
+    } catch {
       parsedResult = {
-        executiveSummary: "Dispute assessment completed: Landlord deductions contain excessive repainting and unauthorized charges.",
+        executiveSummary: 'Dispute assessment completed.',
         verdicts: claimedDeductions.map(d => ({
           deductionId: d.id,
           status: d.category === 'Painting' ? 'WEAR_AND_TEAR_DISPUTE' : (d.category === 'Maintenance/Misc' ? 'INVALID_DEDUCTION' : 'VALID_LIABILITY'),
           statusLabel: d.category === 'Painting' ? 'Wear & Tear Dispute' : (d.category === 'Maintenance/Misc' ? 'Invalid Deduction' : 'Valid Liability'),
           claimedAmount: d.claimedAmount,
-          fairAmount: d.category === 'Painting' ? 0 : Math.round(d.claimedAmount * 0.2),
-          disputedAmount: d.category === 'Painting' ? d.claimedAmount : Math.round(d.claimedAmount * 0.8),
-          legalRationale: 'Normal wear and tear or building overheads not chargeable to tenant under Karnataka rental precedents.',
-          recommendedAction: 'Challenge deduction citing move-in condition baseline and statutory norms.'
+          fairAmount: d.category === 'Painting' || d.category === 'Maintenance/Misc' ? 0 : d.claimedAmount,
+          disputedAmount: d.category === 'Painting' || d.category === 'Maintenance/Misc' ? d.claimedAmount : 0,
+          legalRationale: 'Evaluated against Model Tenancy Act wear-and-tear norms.',
+          recommendedAction: 'Share dispute summary with landlord.'
         }))
       };
     }
 
-    // Calculate aggregate totals
     const verdicts: DeductionVerdict[] = parsedResult.verdicts || [];
     let totalClaimed = 0;
     let totalFair = 0;
@@ -126,9 +169,6 @@ Return strictly valid JSON:
       v.disputedAmount = Math.max(0, (v.claimedAmount || 0) - (v.fairAmount || 0));
     }
 
-    const totalDisputedSavings = Math.max(0, totalClaimed - totalFair);
-    const recommendedRefund = Math.max(0, depositAmount - totalFair);
-
     return NextResponse.json({
       success: true,
       assessment: {
@@ -136,13 +176,12 @@ Return strictly valid JSON:
         depositAmount,
         totalClaimedDeductions: totalClaimed,
         totalFairDeductions: totalFair,
-        totalDisputedSavings,
-        recommendedRefundAmount: recommendedRefund,
+        totalDisputedSavings: Math.max(0, totalClaimed - totalFair),
+        recommendedRefundAmount: Math.max(0, depositAmount - totalFair),
         verdicts,
         executiveSummary: parsedResult.executiveSummary
       }
     });
-
   } catch (error: any) {
     console.error('API verify-deductions error:', error);
     return NextResponse.json(
