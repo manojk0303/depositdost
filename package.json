@@ -1,0 +1,42 @@
+{
+  "name": "depositdost",
+  "version": "0.1.0",
+  "description": "DepositDost - Move-in record that becomes evidence at move-out",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start -p 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manojk0303/depositdost.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/manojk0303/depositdost/issues"
+  },
+  "homepage": "https://github.com/manojk0303/depositdost#readme",
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.81.0",
+    "next": "^14.2.24",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "autoprefixer": "^10.7.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.9.3"
+  }
+}
