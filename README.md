@@ -4,6 +4,7 @@
 
 ![DepositDost Cover](public/youtube-thumbnail.png)
 
+- **Live App (Google Cloud Run):** https://depositdost-550875813766.asia-south1.run.app/
 - **Demo Video (YouTube):** https://youtu.be/ppFGowLbLUs
 - **Architecture & Design Doc:** [Design.md](Design.md)
 
