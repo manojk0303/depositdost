@@ -13,9 +13,7 @@ export const BENGALURU_DEMO_REPORT: MoveInReport = {
   monthlyRent: 35000,
   leaseStartDate: '2024-08-01',
   createdAt: '2024-08-01T10:15:00.000Z',
-  landlordAcknowledged: true,
-  acknowledgedAt: '2024-08-02T14:30:00.000Z',
-  acknowledgmentNotes: 'Move-in condition report accepted. Noted pre-existing wall scuffs near AC point.',
+  landlordAcknowledged: false,
   tokenUsage: {
     promptTokens: 412,
     completionTokens: 188,

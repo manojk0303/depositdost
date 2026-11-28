@@ -1,6 +1,29 @@
-# DepositDost (डिपॉजिट दोस्त / ಡೆಪಾಸಿಟ್ ದೋಸ್ತ್)
+# DepositDost (डिपॉजिट दोस्त / ಡೆಪಾಸಿಟ್ ದೋಸ್ತ್ / டெபாசிட் தோஸ்த்)
 > **A move-in record that becomes evidence at move-out.**  
-> Built for **Google Gemini 4 Idea Sprints** · Open Innovation Track
+> Built for **Google Gemini 4 Idea Sprints — Bangalore Edition** · Open Innovation Track
+
+![DepositDost Cover](public/youtube-thumbnail.png)
+
+- **Demo Video (YouTube):** https://youtu.be/ppFGowLbLUs
+- **Architecture & Design Doc:** [Design.md](Design.md)
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart LR
+    U["Tenant Browser\n(Next.js 14 · Canvas Compression)"] --> A["Tab 0: Lease Scanner\nPOST /api/scan-agreement\n(gemini-4-hydrogen)"]
+    U --> B["Tab 1: Move-In Baseline\nPOST /api/analyze-room\n(gemini-4-hydrogen)"]
+    B --> R["Shared Landlord Link\n/report/[id]\n(Digital Acknowledgment)"]
+    U --> C["Tab 2: Move-Out Checker\nPOST /api/verify-deductions"]
+    C --> D["Stage 1: gemini-decision-1\n(v1beta Decisions API · 0 output tokens)\nchoice + noul + score"]
+    D -- "conf ≥ 0.75" --> H["Stage 2 Fast-Path\ngemini-4-hydrogen\n(Multimodal + JSON Schema)"]
+    D -- "conf < 0.75 or other" --> N["Stage 2 Escalation\ngemini-4-neon\n(Deep Legal Reasoning)"]
+    H --> E["Tab 3: Replies & Escalation\nEN / HI / KN / TA Notices\n(Human Approval Gate)"]
+    N --> E
+    E --> K["Legal Escalation Kit\nPOST /api/generate-escalation\n(gemini-4-neon)"]
+```
 
 ---
 

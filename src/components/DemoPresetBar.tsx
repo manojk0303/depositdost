@@ -41,16 +41,23 @@ export function DemoPresetBar({ onLoadDemo, onReset, isDemoLoaded }: DemoPresetB
             </button>
           ) : (
             <div className="flex items-center space-x-2">
-              <span className="text-xs font-semibold text-emerald-400 flex items-center">
-                <Check className="w-4 h-4 mr-1" /> Case Study Loaded
+              <span className="text-xs font-semibold text-emerald-400 hidden sm:flex items-center">
+                <Check className="w-4 h-4 mr-1" /> Demo Ready
               </span>
+              <button
+                onClick={() => onLoadDemo(BENGALURU_DEMO_REPORT, BENGALURU_DEMO_DEDUCTIONS)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 flex items-center space-x-1 transition-colors"
+                title="Reload sample Bengaluru data fresh (clears landlord seal, scan & verdicts)"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restart Fresh Demo</span>
+              </button>
               <button
                 onClick={onReset}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 flex items-center space-x-1 transition-colors"
-                title="Reset to fresh blank form"
+                title="Clear everything to a blank form"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
+                <span>Blank Form</span>
               </button>
             </div>
           )}

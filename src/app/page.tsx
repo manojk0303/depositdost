@@ -30,6 +30,7 @@ export default function Home() {
   const [assessment, setAssessment] = useState<MoveOutDisputeAssessment | null>(null);
   const [isDemoLoaded, setIsDemoLoaded] = useState(true);
   const [scannedAgreementText, setScannedAgreementText] = useState<string>('');
+  const [demoSessionKey, setDemoSessionKey] = useState(0);
 
   // Restore saved state from localStorage if available
   useEffect(() => {
@@ -58,12 +59,21 @@ export default function Home() {
   };
 
   const handleLoadDemo = (demoReport: MoveInReport, demoDeductions: ClaimedDeduction[]) => {
-    setReport(demoReport);
-    setDeductions(demoDeductions);
+    clearStoredData();
+    const freshReport: MoveInReport = {
+      ...demoReport,
+      landlordAcknowledged: false,
+      acknowledgedAt: undefined,
+      acknowledgmentNotes: undefined,
+    };
+    setReport(freshReport);
+    setDeductions(demoDeductions.map((d) => ({ ...d })));
     setAssessment(null);
-    clearStoredAssessment();
-    saveMoveInReport(demoReport);
+    setScannedAgreementText('');
+    saveMoveInReport(freshReport);
     setIsDemoLoaded(true);
+    setDemoSessionKey((k) => k + 1);
+    setActiveTab('agreement');
   };
 
   const handleReset = () => {
@@ -104,6 +114,7 @@ export default function Home() {
 
         {activeTab === 'agreement' && (
           <AgreementScanner
+            key={demoSessionKey}
             onProceedToMoveIn={() => setActiveTab('move-in')}
             onAgreementScanned={(summary) => setScannedAgreementText(summary)}
           />
