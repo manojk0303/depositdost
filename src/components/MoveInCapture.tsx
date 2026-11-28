@@ -15,17 +15,15 @@ const ROOM_OPTIONS: RoomType[] = ['Living Room', 'Master Bedroom', 'Kitchen', 'B
 export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: MoveInCaptureProps) {
   const [activeRoom, setActiveRoom] = useState<RoomType>('Living Room');
   const [analyzing, setAnalyzing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [roomNotes, setRoomNotes] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
 
   const currentRoomInspection = report.rooms.find(r => r.roomType === activeRoom);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    Array.from(files).forEach(file => {
+  const compressImageFile = (file: File): Promise<string | null> =>
+    new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
@@ -48,31 +46,47 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.drawImage(img, 0, 0, width, height);
-            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.82);
-            addPhotoToRoom(activeRoom, compressedBase64);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          } else {
+            resolve(null);
           }
         };
+        img.onerror = () => resolve(null);
         img.src = event.target?.result as string;
       };
+      reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const fileList = Array.from(files);
     e.target.value = '';
+
+    const compressed = (await Promise.all(fileList.map(compressImageFile))).filter(
+      (x): x is string => Boolean(x)
+    );
+    if (compressed.length > 0) {
+      addPhotosToRoom(activeRoom, compressed);
+      setErrorMsg(null);
+    }
   };
 
-  const addPhotoToRoom = (room: RoomType, photoBase64: string) => {
+  const addPhotosToRoom = (room: RoomType, newPhotos: string[]) => {
     const existing = report.rooms.find(r => r.roomType === room);
     let updatedRooms: RoomInspection[];
 
     if (existing) {
       updatedRooms = report.rooms.map(r =>
-        r.roomType === room ? { ...r, photos: [...r.photos, photoBase64] } : r
+        r.roomType === room ? { ...r, photos: [...r.photos, ...newPhotos] } : r
       );
     } else {
       const newRoom: RoomInspection = {
         id: `room-${Date.now()}`,
         roomType: room,
         capturedAt: new Date().toISOString(),
-        photos: [photoBase64],
+        photos: newPhotos,
         items: [],
         overallStatus: 'Fair Wear & Tear',
         aiConfidence: 0.94,
@@ -94,11 +108,12 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
 
   const runAiAnalysis = async () => {
     if (!currentRoomInspection?.photos || currentRoomInspection.photos.length === 0) {
-      alert(`Please upload at least 1 photo for ${activeRoom} first.`);
+      setErrorMsg(`Please upload at least 1 photo for ${activeRoom} first.`);
       return;
     }
 
     setAnalyzing(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/analyze-room', {
         method: 'POST',
@@ -133,10 +148,22 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
           updatedRooms.push(roomData);
         }
 
-        onUpdateReport({ ...report, rooms: updatedRooms });
+        const prevTokens = report.tokenUsage || { promptTokens: 0, completionTokens: 0, savedByCavemanPercent: 68 };
+        const updatedTokenUsage = json.tokenStats
+          ? {
+              promptTokens: prevTokens.promptTokens + (json.tokenStats.promptTokens || 0),
+              completionTokens: prevTokens.completionTokens + (json.tokenStats.completionTokens || 0),
+              savedByCavemanPercent: json.tokenStats.savedByCavemanPercent || 68,
+            }
+          : report.tokenUsage;
+
+        onUpdateReport({ ...report, rooms: updatedRooms, tokenUsage: updatedTokenUsage });
+      } else {
+        setErrorMsg(json.error || 'Failed to analyze room photos. Please try again.');
       }
     } catch (err) {
       console.error('Failed to run AI room analysis:', err);
+      setErrorMsg('Network error while analyzing room photo. Please try again.');
     } finally {
       setAnalyzing(false);
     }
@@ -204,7 +231,7 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
         </div>
 
         {editingDetails && (
-          <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs">
             <input
               type="text"
               value={report.propertyAddress}
@@ -220,10 +247,24 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
               className="px-3 py-2 rounded-xl border border-slate-200"
             />
             <input
+              type="text"
+              value={report.landlordName}
+              onChange={(e) => onUpdateReport({ ...report, landlordName: e.target.value })}
+              placeholder="Landlord Name"
+              className="px-3 py-2 rounded-xl border border-slate-200"
+            />
+            <input
               type="number"
               value={report.depositAmount}
               onChange={(e) => onUpdateReport({ ...report, depositAmount: Number(e.target.value) || 0 })}
               placeholder="Deposit (₹)"
+              className="px-3 py-2 rounded-xl border border-slate-200 font-mono"
+            />
+            <input
+              type="date"
+              value={report.leaseStartDate}
+              onChange={(e) => onUpdateReport({ ...report, leaseStartDate: e.target.value })}
+              title="Lease Start Date"
               className="px-3 py-2 rounded-xl border border-slate-200 font-mono"
             />
           </div>
@@ -317,6 +358,12 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
               />
             </div>
 
+            {errorMsg && (
+              <div className="mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {errorMsg}
+              </div>
+            )}
+
             <button
               onClick={runAiAnalysis}
               disabled={analyzing || !currentRoomInspection?.photos?.length}
@@ -325,7 +372,7 @@ export function MoveInCapture({ report, onUpdateReport, onProceedToMoveOut }: Mo
               {analyzing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Gemini 3.8 Flash Vision Inspecting...</span>
+                  <span>Gemini 4 Hydrogen Vision Inspecting...</span>
                 </>
               ) : (
                 <>

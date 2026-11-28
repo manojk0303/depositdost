@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'DepositDost | A Move-In Record That Becomes Evidence At Move-Out',
-  description: 'AI-powered tenant security deposit protection platform built with Google Gemini 3.8 Flash for Bengaluru & Indian renters.',
+  description: 'AI-powered tenant security deposit protection platform built with Google Gemini 4 Hydrogen, Decisions API, and Gemini 4 Neon for Bengaluru & Indian renters.',
   keywords: ['DepositDost', 'Gemini 4', 'Google Idea Sprints', 'Security Deposit', 'Bengaluru Renters', 'Model Tenancy Act'],
   authors: [{ name: 'Manojkumar K' }],
 };

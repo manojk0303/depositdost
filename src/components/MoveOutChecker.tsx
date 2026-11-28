@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,33 +11,92 @@ import {
   ArrowRight,
   TrendingDown,
   Loader2,
-  Upload,
   X,
-  Camera
+  Camera,
+  TrendingUp,
+  Zap,
+  Maximize2
 } from 'lucide-react';
 import { MoveInReport, ClaimedDeduction, MoveOutDisputeAssessment, DeductionVerdict } from '@/lib/types';
+import { analyzeMarketRate } from '@/lib/marketRates';
 
 interface MoveOutCheckerProps {
   report: MoveInReport;
   deductions: ClaimedDeduction[];
   assessment: MoveOutDisputeAssessment | null;
+  scannedAgreementText?: string;
   onUpdateDeductions: (deductions: ClaimedDeduction[]) => void;
   onAssessmentCompleted: (assessment: MoveOutDisputeAssessment) => void;
   onProceedToNotices: () => void;
+}
+
+function computeMonthsSince(dateStr: string): number {
+  const start = new Date(dateStr);
+  if (Number.isNaN(start.getTime())) return 24;
+  const now = new Date();
+  const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  return Math.max(1, months);
+}
+
+function findMatchingMoveInPhoto(
+  deduction: ClaimedDeduction,
+  rooms: MoveInReport['rooms']
+): { photo: string; roomType: string; capturedAt: string } | null {
+  const text = `${deduction.title} ${deduction.landlordReason} ${deduction.category}`.toLowerCase();
+  const roomsWithPhotos = rooms.filter(r => r.photos && r.photos.length > 0);
+  if (roomsWithPhotos.length === 0) return null;
+
+  const matchByKeyword = roomsWithPhotos.find(r => {
+    const rt = r.roomType.toLowerCase();
+    if (rt.includes('kitchen') && (text.includes('kitchen') || text.includes('tap') || text.includes('sink') || text.includes('grease') || text.includes('backsplash'))) return true;
+    if (rt.includes('living') && (text.includes('living') || text.includes('ac') || text.includes('hall') || text.includes('paint') || text.includes('wall'))) return true;
+    if (rt.includes('bedroom') && text.includes('bedroom')) return true;
+    if (rt.includes('bathroom') && (text.includes('bath') || text.includes('toilet') || text.includes('geyser'))) return true;
+    if (rt.includes('balcony') && text.includes('balcony')) return true;
+    return false;
+  });
+
+  if (matchByKeyword) {
+    return {
+      photo: matchByKeyword.photos[0],
+      roomType: matchByKeyword.roomType,
+      capturedAt: matchByKeyword.capturedAt,
+    };
+  }
+  return null;
 }
 
 export function MoveOutChecker({
   report,
   deductions,
   assessment,
+  scannedAgreementText,
   onUpdateDeductions,
   onAssessmentCompleted,
   onProceedToNotices,
 }: MoveOutCheckerProps) {
   const [verifying, setVerifying] = useState(false);
-  const [agreementClause] = useState(
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [tenancyMonths, setTenancyMonths] = useState<number>(() => computeMonthsSince(report.leaseStartDate));
+  const [agreementClause, setAgreementClause] = useState(
     'Tenant stayed 2 years. Lease clause 12: Tenant shall hand over the flat in good tenantable order with reasonable wear and tear excepted.'
   );
+  const [compareModal, setCompareModal] = useState<{
+    title: string;
+    moveInPhoto?: string;
+    moveInLabel?: string;
+    moveOutPhoto?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setTenancyMonths(computeMonthsSince(report.leaseStartDate));
+  }, [report.leaseStartDate]);
+
+  useEffect(() => {
+    if (scannedAgreementText) {
+      setAgreementClause(scannedAgreementText);
+    }
+  }, [scannedAgreementText]);
 
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<ClaimedDeduction['category']>('Painting');
@@ -112,13 +171,14 @@ export function MoveOutChecker({
 
   const runDisputeVerification = async () => {
     setVerifying(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/verify-deductions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           depositAmount: report.depositAmount,
-          tenancyDurationMonths: 24,
+          tenancyDurationMonths: tenancyMonths,
           claimedDeductions: deductions,
           moveInRooms: report.rooms,
           rentalAgreementText: agreementClause,
@@ -128,9 +188,12 @@ export function MoveOutChecker({
       const json = await res.json();
       if (json.success && json.assessment) {
         onAssessmentCompleted(json.assessment);
+      } else {
+        setErrorMsg(json.error || 'Failed to verify deductions');
       }
     } catch (err) {
       console.error('Failed to verify deductions:', err);
+      setErrorMsg('Network error while verifying deductions.');
     } finally {
       setVerifying(false);
     }
@@ -186,9 +249,21 @@ export function MoveOutChecker({
         <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-xl border border-slate-800">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-800 pb-6 mb-6">
             <div>
-              <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-400 uppercase tracking-wider">
-                <Scale className="w-4 h-4" />
-                <span>Gemini 3.8 Flash Dispute Verdict</span>
+              <div className="flex items-center flex-wrap gap-2 text-xs font-semibold text-emerald-400 uppercase tracking-wider">
+                <span className="inline-flex items-center space-x-1.5">
+                  <Scale className="w-4 h-4" />
+                  <span>
+                    {assessment.escalatedToNeon
+                      ? 'Decisions API → Escalated to Gemini 4 Neon'
+                      : 'Decisions API → Fast-Path Gemini 4 Hydrogen'}
+                  </span>
+                </span>
+                {assessment.decisionsLatencyMs !== undefined && (
+                  <span className="text-[10px] font-mono normal-case px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 inline-flex items-center">
+                    <Zap className="w-3 h-3 mr-1" />
+                    gemini-decision-1 (choice+noul+score): {assessment.decisionsLatencyMs}ms · 0 output tokens
+                  </span>
+                )}
               </div>
               <h2 className="text-xl font-extrabold mt-1">Dispute Reconciliation Summary</h2>
               <p className="text-xs text-slate-300 mt-1 max-w-xl">
@@ -266,8 +341,16 @@ export function MoveOutChecker({
 
         {deductions.length > 0 ? (
           <div className="space-y-4">
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {errorMsg}
+              </div>
+            )}
             {deductions.map(item => {
               const verdict = assessment?.verdicts.find(v => v.deductionId === item.id);
+              const gateInfo = assessment?.decisionsGate?.[item.id];
+              const marketCheck = analyzeMarketRate(item.category, item.claimedAmount);
+              const matchedMoveIn = findMatchingMoveInPhoto(item, report.rooms);
 
               return (
                 <div
@@ -276,20 +359,70 @@ export function MoveOutChecker({
                 >
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     <div className="flex-1">
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                         <span className="text-xs font-bold text-slate-900">{item.title}</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-200 text-slate-700">
                           {item.category}
                         </span>
+                        {marketCheck && marketCheck.isOverquoted && (
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 inline-flex items-center"
+                            title={`${marketCheck.benchmark.note} (Sources: ${marketCheck.benchmark.sources.join(', ')})`}
+                          >
+                            <TrendingUp className="w-3 h-3 mr-1" />
+                            {marketCheck.overquoteLabel} · Fair: {marketCheck.fairEstimate}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-600 mt-1 italic">&ldquo;{item.landlordReason}&rdquo;</p>
+                      {marketCheck && (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Bengaluru Benchmark ({marketCheck.benchmark.unit}): <span className="font-semibold text-slate-700">{marketCheck.fairEstimate}</span> · {marketCheck.benchmark.note}
+                        </p>
+                      )}
                     </div>
 
-                    {/* Move-Out Photo Upload / Preview */}
-                    <div className="flex items-center space-x-3">
+                    {/* Side-by-Side Move-In vs Move-Out Visual Evidence */}
+                    <div className="flex items-center space-x-2.5 flex-wrap gap-y-2">
+                      {matchedMoveIn && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCompareModal({
+                              title: item.title,
+                              moveInPhoto: matchedMoveIn.photo,
+                              moveInLabel: `${matchedMoveIn.roomType} (Day-1 Baseline)`,
+                              moveOutPhoto: item.moveOutPhoto,
+                            })
+                          }
+                          title="Click to compare Move-In vs Move-Out photos"
+                          className="relative w-24 h-16 rounded-lg overflow-hidden border border-emerald-300 bg-slate-100 flex-shrink-0 group"
+                        >
+                          <img src={matchedMoveIn.photo} alt="Move-in baseline" className="w-full h-full object-cover" />
+                          <span className="absolute bottom-0.5 left-0.5 text-[9px] font-mono bg-emerald-700/90 text-white px-1 rounded">
+                            Move-In
+                          </span>
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Maximize2 className="w-2.5 h-2.5" />
+                          </span>
+                        </button>
+                      )}
+
                       {item.moveOutPhoto ? (
-                        <div className="relative w-24 h-16 rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex-shrink-0">
-                          <img src={item.moveOutPhoto} alt="Move-out evidence" className="w-full h-full object-cover" />
+                        <div className="relative w-24 h-16 rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex-shrink-0 group">
+                          <img
+                            src={item.moveOutPhoto}
+                            alt="Move-out evidence"
+                            onClick={() =>
+                              setCompareModal({
+                                title: item.title,
+                                moveInPhoto: matchedMoveIn?.photo,
+                                moveInLabel: matchedMoveIn ? `${matchedMoveIn.roomType} (Day-1 Baseline)` : undefined,
+                                moveOutPhoto: item.moveOutPhoto,
+                              })
+                            }
+                            className="w-full h-full object-cover cursor-pointer"
+                          />
                           <button
                             type="button"
                             onClick={() => removeMoveOutPhoto(item.id)}
@@ -334,8 +467,26 @@ export function MoveOutChecker({
 
                   {verdict && (
                     <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                      <div className="md:col-span-4">
+                      <div className="md:col-span-4 space-y-1.5">
                         {getVerdictBadge(verdict)}
+                        {gateInfo && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5 inline-flex items-center">
+                              <Zap className="w-2.5 h-2.5 mr-1 text-indigo-600" />
+                              {gateInfo.choice} ({Math.round(gateInfo.confidence * 100)}%)
+                            </span>
+                            {gateInfo.overchargeProbability !== undefined && (
+                              <span className="text-[10px] font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5">
+                                P(overcharged): {Math.round(gateInfo.overchargeProbability * 100)}%
+                              </span>
+                            )}
+                            {gateInfo.disputeStrengthScore !== undefined && (
+                              <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                                Strength: {gateInfo.disputeStrengthScore.toFixed(1)}/3
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="md:col-span-5 text-xs text-slate-700 leading-relaxed">
@@ -369,10 +520,37 @@ export function MoveOutChecker({
           </div>
         )}
 
+        <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div className="sm:col-span-9">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              Relevant Lease Clause {scannedAgreementText ? '(Auto-imported from Step 0 Lease Scanner)' : '(Optional — used by Gemini for legal cross-checking)'}
+            </label>
+            <input
+              type="text"
+              value={agreementClause}
+              onChange={(e) => setAgreementClause(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              Tenancy Duration (Months)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={240}
+              value={tenancyMonths}
+              onChange={(e) => setTenancyMonths(Math.max(1, Number(e.target.value) || 1))}
+              className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-mono"
+            />
+          </div>
+        </div>
+
         <form onSubmit={handleAddDeduction} className="mt-5 pt-4 border-t border-slate-100">
           <span className="block text-xs font-bold text-slate-800 mb-2">Add New Landlord Claim</span>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <input
                 type="text"
                 placeholder="Deduction title (e.g. Painting, Tile Fix)"
@@ -382,7 +560,7 @@ export function MoveOutChecker({
               />
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as any)}
@@ -397,13 +575,23 @@ export function MoveOutChecker({
               </select>
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <input
                 type="number"
                 placeholder="Amount (₹)"
                 value={newAmount}
                 onChange={(e) => setNewAmount(e.target.value ? Number(e.target.value) : '')}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-mono"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <input
+                type="text"
+                placeholder="Landlord's stated reason (optional)"
+                value={newReason}
+                onChange={(e) => setNewReason(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
               />
             </div>
 
@@ -419,6 +607,58 @@ export function MoveOutChecker({
           </div>
         </form>
       </div>
+
+      {/* Side-by-Side Move-In vs Move-Out Lightbox */}
+      {compareModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-sm"
+          onClick={() => setCompareModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl border border-slate-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Visual Evidence Comparison</h3>
+                <p className="text-xs text-slate-500">{compareModal.title}</p>
+              </div>
+              <button
+                onClick={() => setCompareModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {compareModal.moveInPhoto && (
+                <div className="space-y-1.5">
+                  <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                    Day-1 Move-In · {compareModal.moveInLabel}
+                  </span>
+                  <img
+                    src={compareModal.moveInPhoto}
+                    alt="Move-In Baseline"
+                    className="w-full max-h-[55vh] object-contain rounded-xl border border-emerald-200 bg-slate-100"
+                  />
+                </div>
+              )}
+              {compareModal.moveOutPhoto && (
+                <div className="space-y-1.5">
+                  <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+                    Move-Out Claim Photo
+                  </span>
+                  <img
+                    src={compareModal.moveOutPhoto}
+                    alt="Move-Out Claim"
+                    className="w-full max-h-[55vh] object-contain rounded-xl border border-slate-200 bg-slate-100"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

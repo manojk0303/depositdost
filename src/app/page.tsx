@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Header } from '@/components/Header';
+import { Header, AppTab } from '@/components/Header';
 import { DemoPresetBar } from '@/components/DemoPresetBar';
+import { AgreementScanner } from '@/components/AgreementScanner';
 import { MoveInCapture } from '@/components/MoveInCapture';
 import { MoveOutChecker } from '@/components/MoveOutChecker';
 import { DisputeNotice } from '@/components/DisputeNotice';
@@ -17,15 +18,18 @@ import {
   getStoredMoveInReport, 
   saveMoveInReport,
   getStoredAssessment,
-  saveAssessment
+  saveAssessment,
+  clearStoredAssessment,
+  clearStoredData
 } from '@/lib/storage';
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'move-in' | 'move-out' | 'notices'>('move-in');
+  const [activeTab, setActiveTab] = useState<AppTab>('move-in');
   const [report, setReport] = useState<MoveInReport>(BENGALURU_DEMO_REPORT);
   const [deductions, setDeductions] = useState<ClaimedDeduction[]>(BENGALURU_DEMO_DEDUCTIONS);
   const [assessment, setAssessment] = useState<MoveOutDisputeAssessment | null>(null);
   const [isDemoLoaded, setIsDemoLoaded] = useState(true);
+  const [scannedAgreementText, setScannedAgreementText] = useState<string>('');
 
   // Restore saved state from localStorage if available
   useEffect(() => {
@@ -56,6 +60,8 @@ export default function Home() {
   const handleLoadDemo = (demoReport: MoveInReport, demoDeductions: ClaimedDeduction[]) => {
     setReport(demoReport);
     setDeductions(demoDeductions);
+    setAssessment(null);
+    clearStoredAssessment();
     saveMoveInReport(demoReport);
     setIsDemoLoaded(true);
   };
@@ -73,9 +79,11 @@ export default function Home() {
       rooms: [],
       landlordAcknowledged: false,
     };
+    clearStoredData();
     setReport(blankReport);
     setDeductions([]);
     setAssessment(null);
+    setScannedAgreementText('');
     setIsDemoLoaded(false);
   };
 
@@ -94,6 +102,13 @@ export default function Home() {
           isDemoLoaded={isDemoLoaded}
         />
 
+        {activeTab === 'agreement' && (
+          <AgreementScanner
+            onProceedToMoveIn={() => setActiveTab('move-in')}
+            onAgreementScanned={(summary) => setScannedAgreementText(summary)}
+          />
+        )}
+
         {activeTab === 'move-in' && (
           <MoveInCapture
             report={report}
@@ -107,6 +122,7 @@ export default function Home() {
             report={report}
             deductions={deductions}
             assessment={assessment}
+            scannedAgreementText={scannedAgreementText}
             onUpdateDeductions={handleUpdateDeductions}
             onAssessmentCompleted={handleAssessmentCompleted}
             onProceedToNotices={() => setActiveTab('notices')}
@@ -137,7 +153,7 @@ export default function Home() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+      <footer className="no-print border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>DepositDost · Built for Google Gemini 4 Idea Sprints (Open Innovation)</span>
           <span className="text-slate-400">Deployed on Google Cloud Run · Powered by @google/genai</span>

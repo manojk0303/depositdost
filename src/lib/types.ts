@@ -69,6 +69,14 @@ export interface DeductionVerdict {
   recommendedAction: string;
 }
 
+export interface DecisionGateResult {
+  choice: string;
+  confidence: number;
+  overchargeProbability?: number;
+  disputeStrengthScore?: number; // 0 to 3 ordered rubric score
+  escalatedToNeon?: boolean;
+}
+
 export interface MoveOutDisputeAssessment {
   id: string;
   moveInReportId: string;
@@ -80,6 +88,11 @@ export interface MoveOutDisputeAssessment {
   recommendedRefundAmount: number;
   verdicts: DeductionVerdict[];
   executiveSummary: string;
+  decisionsGate?: Record<string, DecisionGateResult>;
+  decisionsLatencyMs?: number;
+  stage2Model?: string;
+  escalatedToNeon?: boolean;
+  modelsUsed?: string[];
 }
 
 export type NoticeLanguage = 'en' | 'hi' | 'kn';

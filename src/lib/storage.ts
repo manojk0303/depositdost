@@ -145,3 +145,15 @@ export function saveAssessment(assessment: MoveOutDisputeAssessment): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEY_ASSESSMENT, JSON.stringify(assessment));
 }
+
+export function clearStoredAssessment(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(STORAGE_KEY_ASSESSMENT);
+}
+
+export function clearStoredData(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(STORAGE_KEY_MOVE_IN);
+  localStorage.removeItem(STORAGE_KEY_ASSESSMENT);
+  localStorage.removeItem(STORAGE_KEY_TOKEN_SAVED);
+}

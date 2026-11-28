@@ -13,7 +13,7 @@ interface DemoPresetBarProps {
 
 export function DemoPresetBar({ onLoadDemo, onReset, isDemoLoaded }: DemoPresetBarProps) {
   return (
-    <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg mb-8 border border-slate-800">
+    <div className="no-print bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg mb-8 border border-slate-800">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 mb-1">

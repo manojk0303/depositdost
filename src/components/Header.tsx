@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import { ShieldCheck, Zap, Sparkles, Building2, Code2 } from 'lucide-react';
 import { CavemanCreditModal } from './CavemanCreditModal';
 
+export type AppTab = 'agreement' | 'move-in' | 'move-out' | 'notices';
+
 interface HeaderProps {
-  activeTab: 'move-in' | 'move-out' | 'notices';
-  setActiveTab: (tab: 'move-in' | 'move-out' | 'notices') => void;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
   savingsCount?: number;
 }
 
@@ -15,7 +17,7 @@ export function Header({ activeTab, setActiveTab, savingsCount = 68 }: HeaderPro
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+      <header className="no-print sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
           {/* Logo & Product Title */}
           <div className="flex items-center space-x-3">
@@ -36,8 +38,18 @@ export function Header({ activeTab, setActiveTab, savingsCount = 68 }: HeaderPro
           {/* Navigation Tabs */}
           <nav className="hidden md:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
             <button
+              onClick={() => setActiveTab('agreement')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activeTab === 'agreement'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              0. Lease Scanner
+            </button>
+            <button
               onClick={() => setActiveTab('move-in')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'move-in'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -47,7 +59,7 @@ export function Header({ activeTab, setActiveTab, savingsCount = 68 }: HeaderPro
             </button>
             <button
               onClick={() => setActiveTab('move-out')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'move-out'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -57,13 +69,13 @@ export function Header({ activeTab, setActiveTab, savingsCount = 68 }: HeaderPro
             </button>
             <button
               onClick={() => setActiveTab('notices')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'notices'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              3. Shareable Notice
+              3. Notices &amp; Escalation
             </button>
           </nav>
 
@@ -95,6 +107,14 @@ export function Header({ activeTab, setActiveTab, savingsCount = 68 }: HeaderPro
 
         {/* Mobile Navigation bar */}
         <div className="md:hidden flex border-t border-slate-200 text-xs font-semibold">
+          <button
+            onClick={() => setActiveTab('agreement')}
+            className={`flex-1 py-2 text-center border-b-2 ${
+              activeTab === 'agreement' ? 'border-brand-600 text-brand-700 bg-brand-50/50' : 'border-transparent text-slate-600'
+            }`}
+          >
+            0. Lease
+          </button>
           <button
             onClick={() => setActiveTab('move-in')}
             className={`flex-1 py-2 text-center border-b-2 ${

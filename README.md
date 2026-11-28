@@ -15,39 +15,45 @@ In urban India (especially Bengaluru, Mumbai, Pune, and Delhi NCR), security dep
 ---
 
 ## 🚀 The Solution
-DepositDost creates **one shared property-condition record**, then uses it to systematically examine and challenge disputed deductions:
+DepositDost creates **one shared property-condition record**, then uses it to systematically examine and challenge disputed deductions across a 4-stage tenant protection workflow:
+
+0. **Day-0 Rental Agreement Risk Scanner:**
+   - Paste lease clauses or upload a photo of your rental agreement before signing.
+   - **Gemini 4 Hydrogen** flags illegal 100% repainting clauses, excessive deposits/lock-ins, and missing deposit refund timelines under Karnataka Rent Control & Model Tenancy Act — and carries flagged clauses directly into Move-Out verification.
 
 1. **Move-In Baseline Protocol (< 5 Minutes, Browser-First):**
    - Tenant photographs each room directly in their phone browser (no app download needed).
-   - **Gemini 3.8 Flash Vision** drafts a dated, itemized condition report detecting pre-existing hairline cracks, scuffs, and fixture statuses.
-   - Landlord receives a one-click digital acknowledgment link to confirm the baseline on day one.
+   - **Gemini 4 Hydrogen Vision** drafts a dated, itemized condition report detecting pre-existing hairline cracks, scuffs, and fixture statuses.
+   - Landlord receives a one-click digital acknowledgment link (`/report/[id]`) with room photos to confirm and seal the baseline on day one.
 
-2. **Move-Out Dispute Checker:**
-   - When a landlord submits a deduction claim, tenant uploads move-out photos and claimed amounts.
-   - **Gemini Multimodal Reasoning** cross-references the Move-Out claim against the Move-In baseline and statutory rental norms (Model Tenancy Act / Karnataka Rent Control).
+2. **Move-Out Dispute Checker + Fair Market Benchmarks:**
+   - When a landlord submits a deduction claim, tenant uploads move-out photos for side-by-side Move-In vs. Move-Out comparison and automatic Bengaluru fair market rate overquote detection.
+   - **2-Stage Gemini 4 Architecture**:
+     - **Stage 1 (`gemini-decision-1` Decisions API)**: Sub-second pre-screening gate (zero output tokens billed) classifying each deduction with confidence scores.
+     - **Stage 2 (`gemini-4-hydrogen` Multimodal)**: Cross-references Move-Out photos against the Move-In baseline, lease clauses, and statutory rental norms.
    - Generates an itemized verdict scorecard:
      - `EVIDENCE-BACKED DISPUTE`: Disproved by move-in photos (₹0 tenant liability).
      - `WEAR & TEAR DISPUTE`: Normal statutory aging; full repaint not chargeable.
      - `INVALID CHARGE`: Overhead charges like lift/society maintenance disallowable from deposit.
      - `VALID SETTLEMENT`: Fair, realistic repair estimate in INR.
 
-3. **Multilingual Shareable Dispute Reply:**
-   - Instantly generates polite, assertive, legally grounded notices for landlords.
-   - One-click copy for WhatsApp or Email in **English**, **Hindi (हिंदी)**, and **Kannada (ಕನ್ನಡ)**.
+3. **Multilingual Shareable Dispute Reply & Legal Escalation Kit:**
+   - Instantly generates polite, assertive, legally grounded notices for landlords with one-click WhatsApp, copy, or clean print/PDF export in **English**, **Hindi (हिंदी)**, and **Kannada (ಕನ್ನಡ)**.
+   - If the landlord still refuses, **Gemini 4 Neon** drafts a pre-filled **Legal Escalation Kit** (NCH Consumer Helpline complaint, Karnataka Rent Authority petition, 15-Day Formal Legal Demand Notice, and day-by-day action timeline).
 
 ---
 
 ## ⚡ The "Caveman" Credit Saver Architecture
 To manage Gemini API credits efficiently and prevent token exhaustion, DepositDost implements the **Caveman Protocol**:
 - **Why use many tokens when few tokens do trick?**
+- **Decisions API Pre-Screening (`gemini-decision-1`)**: Fast classification gate with zero output tokens billed.
 - **Strict JSON-Only Generation**: Eliminates conversational fluff, greetings, and narration padding, cutting output tokens by **~68%**.
 - **Client-Side Canvas Pre-processing**: Mobile camera uploads (8MB+) are compressed to 1024px maximum dimensions before dispatch to Gemini Vision, drastically reducing image token burn and upload latency.
-- **High-Throughput Gemini 3.8 Flash Engine**: Delivers sub-second vision inference at minimum credit cost.
 
 ---
 
 ## 🛠️ Tech Stack & Google Cloud Run Deployment
-- **AI Engine**: Google Gemini 3.8 Flash (`@google/genai` official SDK)
+- **AI Engine**: Google Gemini 4 Stack via `@google/genai` (`gemini-4-hydrogen`, `gemini-decision-1`, `gemini-4-neon`)
 - **Frontend & API**: Next.js 14 App Router, TypeScript, Tailwind CSS, Lucide Icons
 - **Deployment**: Google Cloud Run (Containerized with multi-stage standalone Docker)
 

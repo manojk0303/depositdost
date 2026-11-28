@@ -30,7 +30,7 @@ export function CavemanCreditModal({ onClose }: CavemanCreditModalProps) {
 
         <p className="text-sm text-slate-600 mb-4 leading-relaxed">
           In hackathons and production deployments, token bloat eats developer API credits fast. DepositDost applies the
-          <strong> Caveman optimization strategy</strong> across all Gemini 3.8 Flash Vision and Reasoning calls:
+          <strong> Caveman optimization strategy</strong> across all Gemini 4 Hydrogen Vision and Decisions API calls:
         </p>
 
         <div className="space-y-3 mb-6">
@@ -59,9 +59,9 @@ export function CavemanCreditModal({ onClose }: CavemanCreditModalProps) {
           <div className="flex items-start space-x-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h4 className="text-xs font-bold text-slate-800">Gemini 3.8 Flash High-Speed Routing</h4>
+              <h4 className="text-xs font-bold text-slate-800">Gemini 4 Hydrogen + Decisions API Routing</h4>
               <p className="text-xs text-slate-600">
-                Leverages Google’s state-of-the-art multimodal Flash engine for sub-second responses at a fraction of standard Pro pricing.
+                Uses Gemini Decision 1 for zero-output-token pre-screening and Gemini 4 Hydrogen for high-throughput multimodal vision &amp; legal reasoning.
               </p>
             </div>
           </div>

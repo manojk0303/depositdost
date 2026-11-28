@@ -1,5 +1,19 @@
+/**
+ * DepositDost — Multilingual Dispute Notice Generator API
+ *
+ * Uses Gemini 4 Hydrogen with native responseSchema structured outputs to generate
+ * polite, legally grounded dispute notices in English, Hindi (हिंदी), and Kannada (ಕನ್ನಡ).
+ * Follows Gemini 4 Builder Guide: no custom temperature overrides, retry on 503/429.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
-import { getGeminiClient, PRIMARY_MODEL, CAVEMAN_SYSTEM_INSTRUCTION } from '@/lib/gemini';
+import {
+  getGeminiClient,
+  PRIMARY_MODEL,
+  CAVEMAN_SYSTEM_INSTRUCTION,
+  withGeminiRetry,
+  logGenAiCall,
+} from '@/lib/gemini';
 import { MoveOutDisputeAssessment, ShareableNotice } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -14,16 +28,37 @@ interface GenerateNoticeRequest {
   moveOutDate?: string;
 }
 
+const NOTICES_SCHEMA = {
+  type: 'object',
+  properties: {
+    notices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          language: { type: 'string', enum: ['en', 'hi', 'kn'] },
+          languageName: { type: 'string' },
+          channel: { type: 'string', enum: ['whatsapp', 'email', 'formal_notice'] },
+          subject: { type: 'string' },
+          body: { type: 'string' },
+        },
+        required: ['language', 'languageName', 'channel', 'subject', 'body'],
+      },
+    },
+  },
+  required: ['notices'],
+};
+
 export async function POST(req: NextRequest) {
   try {
     const body: GenerateNoticeRequest = await req.json();
-    const { 
-      assessment, 
-      tenantName = 'Tenant', 
-      landlordName = 'Landlord', 
+    const {
+      assessment,
+      tenantName = 'Tenant',
+      landlordName = 'Landlord',
       propertyAddress = 'Rental Flat, Bengaluru',
       moveInDate = 'Move-in Date',
-      moveOutDate = 'Move-out Date'
+      moveOutDate = 'Move-out Date',
     } = body;
 
     if (!assessment) {
@@ -47,67 +82,63 @@ DATA:
 - Disputed Unjustified Amount: ₹${assessment.totalDisputedSavings.toLocaleString('en-IN')}
 
 Itemized Verdicts:
-${assessment.verdicts.map(v => `- Claim: ₹${v.claimedAmount} | Verdict: ${v.statusLabel} | Fair: ₹${v.fairAmount} | Rationale: ${v.legalRationale}`).join('\n')}
+${assessment.verdicts
+  .map(
+    (v) =>
+      `- Claim: ₹${v.claimedAmount} | Verdict: ${v.statusLabel} | Fair: ₹${v.fairAmount} | Rationale: ${v.legalRationale}`
+  )
+  .join('\n')}
 
 INSTRUCTIONS:
 Generate 3 distinct versions:
 1. "en" (English): Polished WhatsApp/Email message. Respectful tone, quotes move-in baseline record timestamps, mentions Karnataka Rent norms / Model Tenancy Act principles, requests release of legitimate balance ₹${assessment.recommendedRefundAmount.toLocaleString('en-IN')} within 7 working days.
 2. "hi" (Hindi - हिंदी): Natural, courteous, assertive Hindi translation suitable for WhatsApp in India.
 3. "kn" (Kannada - ಕನ್ನಡ): Natural, respectful, clear Kannada translation for Bengaluru landlords.
-
-Return strictly valid JSON:
-{
-  "notices": [
-    {
-      "language": "en",
-      "languageName": "English",
-      "channel": "whatsapp",
-      "subject": "Regarding Security Deposit Settlement - ${propertyAddress}",
-      "body": "Full message text..."
-    },
-    {
-      "language": "hi",
-      "languageName": "Hindi (हिंदी)",
-      "channel": "whatsapp",
-      "subject": "सिक्योरिटी डिपॉजिट सेटलमेंट के संदर्भ में",
-      "body": "नमस्ते [Landlord] जी, आशा है आप सकुशल हैं..."
-    },
-    {
-      "language": "kn",
-      "languageName": "Kannada (ಕನ್ನಡ)",
-      "channel": "whatsapp",
-      "subject": "ಸೆಕ್ಯೂರಿಟಿ ಡೆಪಾಸಿಟ್ ಇತ್ಯರ್ಥದ ಬಗ್ಗೆ",
-      "body": "ನಮಸ್ಕಾರ [Landlord] ಅವರೇ..."
-    }
-  ]
-}
 `.trim();
 
-    const response = await ai.models.generateContent({
+    const t0 = Date.now();
+    const response = await withGeminiRetry('generate-notice', () =>
+      ai.models.generateContent({
+        model: PRIMARY_MODEL,
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        config: {
+          systemInstruction: CAVEMAN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema: NOTICES_SCHEMA,
+        },
+      })
+    );
+
+    const rawText = (response.text || '')
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim();
+
+    const parsed = JSON.parse(rawText);
+    const notices: ShareableNotice[] = parsed.notices || [];
+
+    const usageMetadata = (response as any).usageMetadata || {};
+    logGenAiCall({
+      route: '/api/generate-notice',
       model: PRIMARY_MODEL,
-      contents: promptText,
-      config: {
-        systemInstruction: CAVEMAN_SYSTEM_INSTRUCTION,
-        responseMimeType: 'application/json',
-        temperature: 0.2,
+      latencyMs: Date.now() - t0,
+      promptChars: promptText.length,
+      usage: {
+        promptTokenCount: usageMetadata.promptTokenCount,
+        candidatesTokenCount: usageMetadata.candidatesTokenCount,
       },
     });
 
-    let rawText = response.text || '{}';
-    rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-
-    let parsed = JSON.parse(rawText);
-    const notices: ShareableNotice[] = parsed.notices || [];
-
     return NextResponse.json({
       success: true,
-      notices
+      notices,
     });
-
-  } catch (error: any) {
-    console.error('API generate-notice error:', error);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('[generate-notice] Error:', msg);
     return NextResponse.json(
-      { error: error?.message || 'Failed to generate notices' },
+      { success: false, error: msg || 'Failed to generate notices' },
       { status: 500 }
     );
   }
