@@ -38,7 +38,7 @@ DepositDost creates **one shared property-condition record**, then uses it to sy
      - `VALID SETTLEMENT`: Fair, realistic repair estimate in INR.
 
 3. **Multilingual Shareable Dispute Reply & Legal Escalation Kit:**
-   - Instantly generates polite, assertive, legally grounded notices for landlords with one-click WhatsApp, copy, or clean print/PDF export in **English**, **Hindi (हिंदी)**, and **Kannada (ಕನ್ನಡ)**.
+   - Instantly generates polite, assertive, legally grounded notices for landlords with one-click WhatsApp, copy, or clean print/PDF export in **English**, **Hindi (हिंदी)**, **Kannada (ಕನ್ನಡ)**, and **Tamil (தமிழ்)**.
    - If the landlord still refuses, **Gemini 4 Neon** drafts a pre-filled **Legal Escalation Kit** (NCH Consumer Helpline complaint, Karnataka Rent Authority petition, 15-Day Formal Legal Demand Notice, and day-by-day action timeline).
 
 ---

@@ -2,7 +2,7 @@
  * DepositDost — Multilingual Dispute Notice Generator API
  *
  * Uses Gemini 4 Hydrogen with native responseSchema structured outputs to generate
- * polite, legally grounded dispute notices in English, Hindi (हिंदी), and Kannada (ಕನ್ನಡ).
+ * polite, legally grounded dispute notices in English, Hindi (हिंदी), Kannada (ಕನ್ನಡ), and Tamil (தமிழ்).
  * Follows Gemini 4 Builder Guide: no custom temperature overrides, retry on 503/429.
  */
 
@@ -36,7 +36,7 @@ const NOTICES_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          language: { type: 'string', enum: ['en', 'hi', 'kn'] },
+          language: { type: 'string', enum: ['en', 'hi', 'kn', 'ta'] },
           languageName: { type: 'string' },
           channel: { type: 'string', enum: ['whatsapp', 'email', 'formal_notice'] },
           subject: { type: 'string' },
@@ -90,10 +90,11 @@ ${assessment.verdicts
   .join('\n')}
 
 INSTRUCTIONS:
-Generate 3 distinct versions:
+Generate 4 distinct versions:
 1. "en" (English): Polished WhatsApp/Email message. Respectful tone, quotes move-in baseline record timestamps, mentions Karnataka Rent norms / Model Tenancy Act principles, requests release of legitimate balance ₹${assessment.recommendedRefundAmount.toLocaleString('en-IN')} within 7 working days.
 2. "hi" (Hindi - हिंदी): Natural, courteous, assertive Hindi translation suitable for WhatsApp in India.
 3. "kn" (Kannada - ಕನ್ನಡ): Natural, respectful, clear Kannada translation for Bengaluru landlords.
+4. "ta" (Tamil - தமிழ்): Natural, respectful, clear Tamil translation suitable for Chennai/Bengaluru landlords on WhatsApp.
 `.trim();
 
     const t0 = Date.now();

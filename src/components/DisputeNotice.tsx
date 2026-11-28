@@ -158,7 +158,7 @@ export function DisputeNotice({ report, assessment, onBackToChecker }: DisputeNo
         </div>
 
         {/* Language switcher */}
-        <div className="flex items-center space-x-1.5 bg-slate-100 p-1.5 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl">
           <button
             onClick={() => setActiveLang('en')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -182,6 +182,14 @@ export function DisputeNotice({ report, assessment, onBackToChecker }: DisputeNo
             }`}
           >
             Kannada (ಕನ್ನಡ)
+          </button>
+          <button
+            onClick={() => setActiveLang('ta')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              activeLang === 'ta' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Tamil (தமிழ்)
           </button>
         </div>
       </div>

@@ -95,7 +95,7 @@ export interface MoveOutDisputeAssessment {
   modelsUsed?: string[];
 }
 
-export type NoticeLanguage = 'en' | 'hi' | 'kn';
+export type NoticeLanguage = 'en' | 'hi' | 'kn' | 'ta';
 
 export interface ShareableNotice {
   language: NoticeLanguage;

@@ -43,7 +43,7 @@ DepositDost is designed around the four judging criteria from the **Build with G
 | **1** | Move-In Baseline Vision Capture | `src/components/MoveInCapture.tsx` | `POST /api/analyze-room` | `gemini-4-hydrogen` |
 | **1b** | Shared Landlord Acknowledgment Link | `src/app/report/[id]/page.tsx` | Client persisted baseline | — |
 | **2** | Move-Out Deduction Verification + Market Benchmarks | `src/components/MoveOutChecker.tsx`, `src/lib/marketRates.ts` | `POST /api/verify-deductions` | `gemini-decision-1` → `gemini-4-hydrogen` / `gemini-4-neon` |
-| **3a** | Multilingual Dispute Replies (EN / HI / KN) | `src/components/DisputeNotice.tsx` | `POST /api/generate-notice` | `gemini-4-hydrogen` |
+| **3a** | Multilingual Dispute Replies (EN / HI / KN / TA) | `src/components/DisputeNotice.tsx` | `POST /api/generate-notice` | `gemini-4-hydrogen` |
 | **3b** | Legal Escalation Kit (NCH / Rent Authority / 15-Day Notice) | `src/components/DisputeNotice.tsx` | `POST /api/generate-escalation` | `gemini-4-neon` (fallback `gemini-4-hydrogen`) |
 | **Ops** | Health & Architecture Telemetry | — | `GET /api/health` | Registry metadata |
 
@@ -54,4 +54,4 @@ DepositDost is designed around the four judging criteria from the **Build with G
 1. **Tab 0 (Lease Scanner — 30s):** Click *Load Sample Bengaluru Lease* → *Scan Agreement for Red Flags* → Show illegal 100% repainting & 90-day notice flags automatically carried into Step 2.
 2. **Tab 1 (Move-In Baseline — 45s):** Inspect Living Room / Kitchen photos → Click *Inspect with Gemini Vision* → Open *Share Baseline Link* (`/report/dd-blr-2024-8821`) showing Day-1 photos and Landlord Acknowledgment seal.
 3. **Tab 2 (Check Deductions — 60s):** Show Bengaluru Fair Market Rate overquote badges (`3.4× overquoted`) + click a photo thumbnail for the **Side-by-Side Move-In vs. Move-Out Lightbox** → Click *Run Gemini Dispute Verification* → Highlight `gemini-decision-1` telemetry (`choice`, `P(overcharged)`, `Strength / 3`, latency ms, 0 output tokens) and dynamic routing to Hydrogen/Neon.
-4. **Tab 3 (Notices & Escalation — 45s):** Toggle English / Hindi / Kannada notices → Check the **Human Approval** gate to unlock *Send via WhatsApp* → Click *Generate Legal Escalation Kit* (`gemini-4-neon`) to display pre-filled NCH complaint, Rent Authority petition, and 15-Day Demand Notice.
+4. **Tab 3 (Notices & Escalation — 45s):** Toggle English / Hindi / Kannada / Tamil notices → Check the **Human Approval** gate to unlock *Send via WhatsApp* → Click *Generate Legal Escalation Kit* (`gemini-4-neon`) to display pre-filled NCH complaint, Rent Authority petition, and 15-Day Demand Notice.
